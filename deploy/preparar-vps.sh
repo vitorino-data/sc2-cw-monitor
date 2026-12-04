@@ -53,9 +53,11 @@ SC2_LOG_FILE=/var/lib/sc2-monitor/ultima-coleta.log
 ENV
   chmod 640 /etc/sc2-monitor.env && chown root:sc2 /etc/sc2-monitor.env
 fi
-cp "$APP/deploy/sc2-monitor-api.service" /etc/systemd/system/
+cp "$APP/deploy/sc2-monitor-api.service" "$APP/deploy/sc2-monitor-diaria.service" "$APP/deploy/sc2-monitor-diaria.timer" /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now sc2-monitor-api
+# Atualização diária completa (com matchups) às 06:00 de Brasília
+systemctl enable --now sc2-monitor-diaria.timer
 
 echo "==> Servidor web (Caddy, com HTTPS automático quando houver domínio)"
 SITE="${DOMINIO:-:80}"

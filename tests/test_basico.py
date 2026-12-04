@@ -2,6 +2,7 @@
 import json
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -88,3 +89,47 @@ class PerfisPorRacaTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+sys.path.insert(0, str(ROOT / "servidor"))
+import agendada  # noqa: E402
+
+
+class AtualizacaoDiariaTest(unittest.TestCase):
+    def rodar(self, respostas):
+        chamadas = []
+
+        def falso(caminho, dados=None):
+            chamadas.append((caminho, dados))
+            return respostas.pop(0)
+
+        with unittest.mock.patch.object(agendada, "_chamar", falso), \
+             unittest.mock.patch.dict(agendada.os.environ, {"CODIGO_ATUALIZACAO": "abc"}):
+            return agendada.executar(pausa=0), chamadas
+
+    def test_pede_matchups_e_espera_terminar(self):
+        codigo, chamadas = self.rodar([
+            {"ok": True, "rodando": True},
+            {"rodando": True},
+            {"rodando": False, "ok": True},
+        ])
+        self.assertEqual(codigo, 0)
+        self.assertEqual(chamadas[0], ("/atualizar", {"codigo": "abc", "matchups": True}))
+
+    def test_espera_a_manual_e_depois_roda_a_completa(self):
+        codigo, chamadas = self.rodar([
+            {"ok": True, "ja_rodando": True, "rodando": True},
+            {"rodando": False, "ok": True},
+            {"ok": True, "rodando": True},
+            {"rodando": False, "ok": True},
+        ])
+        self.assertEqual(codigo, 0)
+        self.assertEqual([c[0] for c in chamadas], ["/atualizar", "/status", "/atualizar", "/status"])
+
+    def test_falha_da_coleta(self):
+        codigo, _ = self.rodar([{"ok": True, "rodando": True}, {"rodando": False, "ok": False, "erro": "x"}])
+        self.assertEqual(codigo, 1)
+
+    def test_sem_codigo(self):
+        with unittest.mock.patch.dict(agendada.os.environ, {"CODIGO_ATUALIZACAO": ""}):
+            self.assertEqual(agendada.executar(pausa=0), 2)
