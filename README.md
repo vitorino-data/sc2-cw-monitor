@@ -12,8 +12,9 @@ Navegador ──> Caddy (HTTPS) ──┬─ /sc2-monitor/        página (docs/
                               ├─ /sc2-monitor/api/    botão "Atualizar dados" (servidor/api.py)
                               └─ /                    blog (futuro)
 
-Botão "Atualizar dados" ──> servidor/api.py ──> coletor/coletar.py ──> /var/lib/sc2-monitor/data/latest.json
-                                                                   └─> /var/lib/sc2-monitor/historico/AAAA-MM-DD.csv
+Botão "Atualizar dados" ───────┐
+Timer diário (06:00, systemd) ─┴─> servidor/api.py ──> coletor/coletar.py ──┬─> /var/lib/sc2-monitor/data/latest.json
+                                                                            └─> /var/lib/sc2-monitor/historico/AAAA-MM-DD.csv
 
 git push no main ──> GitHub Actions (testes) ──> SSH na VPS ──> git pull + reinicia o serviço
 ```
@@ -23,6 +24,7 @@ git push no main ──> GitHub Actions (testes) ──> SSH na VPS ──> git 
 | `config.json` | Times, clãs (pelo ID do SC2 Pulse), seu time, divisões, vagas e limites de MMR, mínimo de jogos |
 | `coletor/` | Consulta o SC2 Pulse e gera os dados |
 | `servidor/api.py` | API do botão "Atualizar dados" (pede um código, roda o coletor e informa o andamento) |
+| `servidor/agendada.py` | Atualização diária completa: pede a coleta com matchups à mesma API, disparada pelo timer do systemd |
 | `docs/` | A página web |
 | `deploy/` | Script de preparação da VPS, configuração do Caddy e do serviço |
 | `.github/workflows/ci-deploy.yml` | Testes em todo push e pull request; deploy na VPS a cada push no `main` |
@@ -87,7 +89,8 @@ A partir daí, cada push no `main` roda os testes e atualiza a VPS sozinho. Dá 
 
 ## Usar no dia a dia
 
-- **Atualizar os dados:** na página, clique em **Atualizar dados**, digite o código e clique em **Atualizar agora**. A página recarrega sozinha quando terminar (uns 2 minutos, ou uns 8 com matchups).
+- **Atualização automática:** todo dia às **06:00 (horário de Brasília)** a VPS roda uma atualização completa, com matchups. Ela passa pela mesma API do botão, então nunca roda junto com uma manual (se houver uma rodando, espera terminar). Para conferir: `systemctl list-timers sc2-monitor-diaria.timer` e `journalctl -u sc2-monitor-diaria`.
+- **Atualizar na hora:** na página, clique em **Atualizar dados**, digite o código e clique em **Atualizar agora**. A página recarrega sozinha quando terminar (uns 2 minutos, ou uns 8 com matchups).
 - **Mudar times, clãs ou limites:** edite o `config.json` no GitHub e salve no `main`. O deploy roda sozinho, e depois é só clicar em Atualizar dados.
 - **Compartilhar:** cada divisão tem seu link (`/sc2-monitor/#divisao-1`, `#divisao-2`), e o botão "Copiar link desta divisão" copia o link certo.
 - **Achar o ID de um clã:** abra o clã no SC2 Pulse. O número em `clanId=` no endereço é o ID.

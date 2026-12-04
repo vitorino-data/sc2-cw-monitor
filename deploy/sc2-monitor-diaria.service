@@ -1,0 +1,17 @@
+[Unit]
+Description=SC2 CW Monitor - atualizacao diaria completa (com matchups)
+After=sc2-monitor-api.service
+Requires=sc2-monitor-api.service
+
+[Service]
+Type=oneshot
+User=sc2
+Group=sc2
+WorkingDirectory=/opt/sc2-cw-monitor
+EnvironmentFile=/etc/sc2-monitor.env
+ExecStart=/opt/sc2-cw-monitor/.venv/bin/python servidor/agendada.py
+TimeoutStartSec=55min
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
