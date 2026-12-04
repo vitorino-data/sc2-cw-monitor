@@ -165,7 +165,33 @@ class PlayerRow:
     jogos_30d: int
     character_id: int
     link: str
+    racas: dict = field(default_factory=dict)
     matchups: dict = field(default_factory=dict)
+
+
+def race_profiles(uids: list[str], s90: dict, s30: dict) -> dict:
+    """Um perfil por raça jogada nos últimos 90 dias: {"Zerg": {mmr_max_90d, mmr_atual, jogos_90d, jogos_30d}}."""
+    out = {}
+    for u in uids:
+        p90 = s90.get(u) or {}
+        if not p90.get("GAMES"):
+            continue
+        race = RACES.get(int(u.rsplit(".", 1)[1]))
+        out[race] = {
+            "mmr_max_90d": p90.get("RATING_MAX"),
+            "mmr_atual": p90.get("RATING_LAST"),
+            "jogos_90d": p90.get("GAMES") or 0,
+            "jogos_30d": (s30.get(u) or {}).get("GAMES") or 0,
+        }
+    return out
+
+
+def main_race(racas: dict, race_games: dict) -> str:
+    """Raça principal = a de maior MMR nos últimos 90 dias; sem jogos recentes, a mais jogada na carreira."""
+    rated = {r: v["mmr_max_90d"] for r, v in racas.items() if v.get("mmr_max_90d")}
+    if rated:
+        return max(rated, key=rated.get)
+    return max(race_games, key=race_games.get).capitalize() if race_games else ""
 
 
 def build_clan_report(api: SC2Pulse, clan: dict, progress=None) -> list[PlayerRow]:
@@ -188,8 +214,7 @@ def build_clan_report(api: SC2Pulse, clan: dict, progress=None) -> list[PlayerRo
         uids = api.played_uids(m)
         p90 = [s90[u] for u in uids if u in s90]
         p30 = [s30[u] for u in uids if u in s30]
-        race_games = m["members"].get("raceGames") or {}
-        main_race = max(race_games, key=race_games.get).capitalize() if race_games else ""
+        racas = race_profiles(uids, s90, s30)
         max90 = [v["RATING_MAX"] for v in p90 if v.get("RATING_MAX")]
         last90 = [v["RATING_LAST"] for v in p90 if v.get("RATING_LAST")]
         current = (m.get("currentStats") or {}).get("rating")
@@ -198,7 +223,7 @@ def build_clan_report(api: SC2Pulse, clan: dict, progress=None) -> list[PlayerRo
                 clan=clan["tag"],
                 jogador=ch["name"],
                 battletag=acc.get("battleTag") or "",
-                raca_principal=main_race,
+                raca_principal=main_race(racas, m["members"].get("raceGames") or {}),
                 mmr_atual=current if current is not None else (max(last90) if last90 else None),
                 mmr_max_90d=max(max90) if max90 else None,
                 mmr_max_historico=m.get("ratingMax"),
@@ -208,6 +233,7 @@ def build_clan_report(api: SC2Pulse, clan: dict, progress=None) -> list[PlayerRo
                 jogos_30d=sum(v.get("GAMES") or 0 for v in p30),
                 character_id=ch["id"],
                 link=f"https://sc2pulse.nephest.com/sc2/?type=character&id={ch['id']}&m=1#player-stats-mmr",
+                racas=racas,
             )
         )
     if progress:
