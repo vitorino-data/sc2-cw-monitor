@@ -252,9 +252,11 @@ function init(data) {
   sel.value = fromHash && data.divisoes[fromHash[1] - 1] ? String(fromHash[1] - 1) : (data.divisoes[saved] ? String(saved) : "0");
   applyDivision();
 
-  activeTeams = new Set(data.times.map((t) => t.nome));
+  // Ao abrir, só o meu time vem selecionado; sem meu_time válido, todos.
+  const mine = data.times.some((t) => t.nome === data.meu_time);
+  activeTeams = new Set(data.times.map((t) => t.nome).filter((n) => !mine || n === data.meu_time));
   $("chips").innerHTML = data.times.map((t) =>
-    `<button type="button" class="chip" aria-pressed="true" data-tag="${esc(t.nome)}" title="${esc(t.descricao)}">${esc(t.nome)}</button>`).join("");
+    `<button type="button" class="chip" aria-pressed="${activeTeams.has(t.nome)}" data-tag="${esc(t.nome)}" title="${esc(t.descricao)}">${esc(t.nome)}</button>`).join("");
   $("chips").addEventListener("click", (e) => {
     const b = e.target.closest(".chip"); if (!b) return;
     const on = b.getAttribute("aria-pressed") !== "true";
