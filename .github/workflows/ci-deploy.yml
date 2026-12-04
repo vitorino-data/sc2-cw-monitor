@@ -44,7 +44,8 @@ jobs:
             exit 0
           fi
           install -m 700 -d ~/.ssh
-          echo "$VPS_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          # Tira o \r de fim de linha do Windows, que deixa a chave ilegível para o ssh.
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           ssh -i ~/.ssh/deploy_key deploy@"$VPS_HOST" '
             set -e
