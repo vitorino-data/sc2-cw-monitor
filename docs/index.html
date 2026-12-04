@@ -192,7 +192,7 @@ footer a { color: var(--accent); }
     </table>
   </section>
 
-  <footer>Dados do <a href="https://sc2pulse.nephest.com/sc2" target="_blank" rel="noopener">SC2 Pulse</a>, coletados automaticamente. Elegibilidade conforme o regulamento: o MMR máximo dos últimos 90 dias não pode passar o limite da vaga. Cada raça jogada nos últimos 90 dias aparece como um perfil separado, com o seu próprio MMR; a raça principal é a de maior MMR. Nas vagas marcadas "Sem off-race" só vale o perfil da raça principal. Jogos e matchups somam todas as raças da conta. O winrate por matchup usa só as partidas que o SC2 Pulse registrou, então serve como tendência.</footer>
+  <footer>Dados do <a href="https://sc2pulse.nephest.com/sc2" target="_blank" rel="noopener">SC2 Pulse</a>, coletados automaticamente. Elegibilidade conforme o regulamento: o MMR máximo dos últimos 90 dias não pode passar o limite da vaga. Cada raça jogada nos últimos 90 dias aparece como um perfil separado, com o seu próprio MMR; a raça principal é a de maior MMR. Nas vagas marcadas "Sem off-race" só vale o perfil da raça principal. Os jogos em 30 e 90 dias (e o mínimo de jogos) contam só a raça do perfil; temporada, carreira e matchups somam todas as raças da conta. O winrate por matchup usa só as partidas que o SC2 Pulse registrou, então serve como tendência.</footer>
 </div>
 
 <script>
@@ -291,7 +291,9 @@ function profiles(p) {
   const rs = Object.entries(p.racas || {});
   if (!rs.length) return [{ ...p, raca: p.raca_principal, principal: true, perfis: 1 }];
   return rs.map(([r, v]) => ({ ...p, raca: r, principal: r === p.raca_principal, perfis: rs.length,
-    mmr_max_90d: v.mmr_max_90d, mmr_atual: v.mmr_atual ?? p.mmr_atual }));
+    mmr_max_90d: v.mmr_max_90d, mmr_atual: v.mmr_atual ?? p.mmr_atual,
+    // O mínimo de jogos do regulamento conta só os jogos da raça do perfil.
+    jogos_30d: v.jogos_30d ?? 0, jogos_90d: v.jogos_90d ?? 0, jogos_conta_30d: p.jogos_30d }));
 }
 
 function enrich(p) {
@@ -383,7 +385,7 @@ function render() {
       <td class="num strong ${p.mmr_max_90d > maxCap ? "over" : ""}">${fmt(p.mmr_max_90d)}</td>
       <td class="num">${fmt(p.mmr_atual)}</td>
       <td class="num">${fmt(p.mmr_max_historico)}</td>
-      <td class="num strong ${(p.jogos_30d ?? 0) < minG ? "over" : ""}">${fmt(p.jogos_30d)}</td>
+      <td class="num strong ${(p.jogos_30d ?? 0) < minG ? "over" : ""}"${p.perfis > 1 ? ` title="${fmt(p.jogos_conta_30d)} somando todas as raças"` : ""}>${fmt(p.jogos_30d)}</td>
       <td class="num">${fmt(p.jogos_90d)}</td>
       <td class="num">${fmt(p.jogos_temporada)}</td>
       <td class="num">${fmt(p.jogos_carreira)}</td>
