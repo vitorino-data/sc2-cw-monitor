@@ -192,7 +192,7 @@ footer a { color: var(--accent); }
     </table>
   </section>
 
-  <footer>Dados do <a href="https://sc2pulse.nephest.com/sc2" target="_blank" rel="noopener">SC2 Pulse</a>, coletados automaticamente. Elegibilidade conforme o regulamento: o MMR máximo dos últimos 90 dias não pode passar o limite da vaga. A regra de off-race não é verificada automaticamente. O winrate por matchup usa só as partidas que o SC2 Pulse registrou, então serve como tendência.</footer>
+  <footer>Dados do <a href="https://sc2pulse.nephest.com/sc2" target="_blank" rel="noopener">SC2 Pulse</a>, coletados automaticamente. Elegibilidade conforme o regulamento: o MMR máximo dos últimos 90 dias não pode passar o limite da vaga. Cada raça jogada nos últimos 90 dias aparece como um perfil separado, com o seu próprio MMR; a raça principal é a de maior MMR. Nas vagas marcadas "Sem off-race" só vale o perfil da raça principal. Jogos e matchups somam todas as raças da conta. O winrate por matchup usa só as partidas que o SC2 Pulse registrou, então serve como tendência.</footer>
 </div>
 
 <script>
@@ -200,7 +200,7 @@ const COLS = [
   { k: "elegivel", t: "Status", l: true },
   { k: "time", t: "Time", l: true },
   { k: "jogador", t: "Jogador", l: true },
-  { k: "raca_principal", t: "Raça", l: true },
+  { k: "raca", t: "Raça", l: true },
   { k: "vaga_min", t: "Vagas possíveis", l: true },
   { k: "battletag", t: "BattleTag", l: true },
   { k: "mmr_max_90d", t: "Máx 90d" },
@@ -285,14 +285,26 @@ function applyDivision() {
     dv.vagas.map((v) => `<span class="slot">${v.mmr_max}<small>${esc(v.liga)}${v.obs ? " · " + esc(v.obs) : ""}</small></span>`).join('<span class="arrow">→</span>');
 }
 
+// Cada raça jogada nos últimos 90 dias é um perfil próprio, com o seu MMR (como no SC2 Pulse).
+// A raça principal é a de maior MMR. Dados antigos, sem "racas", viram um perfil só.
+function profiles(p) {
+  const rs = Object.entries(p.racas || {});
+  if (!rs.length) return [{ ...p, raca: p.raca_principal, principal: true, perfis: 1 }];
+  return rs.map(([r, v]) => ({ ...p, raca: r, principal: r === p.raca_principal, perfis: rs.length,
+    mmr_max_90d: v.mmr_max_90d, mmr_atual: v.mmr_atual ?? p.mmr_atual }));
+}
+
 function enrich(p) {
   const dv = div(), minG = +$("minjogos").value || 0;
   const mmr = p.mmr_max_90d;
-  const fits = mmr == null ? [] : dv.vagas.filter((v) => mmr <= v.mmr_max);
+  const capOk = mmr == null ? [] : dv.vagas.filter((v) => mmr <= v.mmr_max);
+  // Vagas marcadas com sem_off_race só aceitam o perfil da raça principal.
+  const fits = capOk.filter((v) => p.principal || !v.sem_off_race);
   const gamesOk = (p.jogos_30d ?? 0) >= minG;
   const reasons = [];
   if (mmr == null) reasons.push("sem jogos em 90d");
-  else if (!fits.length) reasons.push(`MMR acima de ${Math.max(...dv.vagas.map((v) => v.mmr_max))}`);
+  else if (!capOk.length) reasons.push(`MMR acima de ${Math.max(...dv.vagas.map((v) => v.mmr_max))}`);
+  else if (!fits.length) reasons.push(`off race não vale em ${capOk.map((v) => v.mmr_max).join(" e ")}`);
   if (!gamesOk) reasons.push(`${p.jogos_30d ?? 0} de ${minG} jogos em 30d`);
   const mu = p.matchups || {};
   return { ...p, elegivel: reasons.length ? 0 : 1, motivo: reasons.join(" · "), vagas: fits,
@@ -306,7 +318,7 @@ function bestLineup(players, dv) {
   const used = new Set();
   const out = {};
   [...dv.vagas].sort((a, b) => b.mmr_max - a.mmr_max).forEach((v) => {
-    const pick = pool.find((p) => !used.has(p.character_id) && p.mmr_max_90d <= v.mmr_max);
+    const pick = pool.find((p) => !used.has(p.character_id) && p.vagas.includes(v));
     if (pick) used.add(pick.character_id);
     out[v.mmr_max] = pick || null;
   });
@@ -325,11 +337,11 @@ function render() {
   const onlyActive = $("ativos").checked, onlyOk = $("elegiveis").checked;
   const vagaIdx = $("vaga").value;
   const vaga = vagaIdx === "" ? null : dv.vagas[+vagaIdx];
-  const all = DATA.jogadores.map(enrich);
+  const all = DATA.jogadores.flatMap(profiles).map(enrich);
 
   $("clans").innerHTML = DATA.times.map((t) => {
     const ps = all.filter((p) => p.time === t.nome);
-    const ok = ps.filter((p) => p.elegivel).length;
+    const ok = new Set(ps.filter((p) => p.elegivel).map((p) => p.character_id)).size;
     const lu = bestLineup(ps, dv);
     return `<article class="clan${t.nome === DATA.meu_time ? " mine" : ""}">
       <h3>${esc(t.nome)}<span title="${esc(t.clas.map((x) => x.tag).join(" + "))}">${t.clas.length > 2 ? t.clas.length + " clãs" : esc(t.clas.map((x) => x.tag).join(" + "))}</span></h3>
@@ -337,7 +349,7 @@ function render() {
       <ol class="lineup">${dv.vagas.map((v) => {
         const p = lu[v.mmr_max];
         return `<li><span class="cap">${v.mmr_max}</span>${p
-          ? `<span class="who"><span class="race ${p.raca_principal}">${(p.raca_principal || "?")[0]}</span> ${esc(p.jogador.replace(/#\d+$/, ""))}</span><span class="val">${fmt(p.mmr_max_90d)}</span>`
+          ? `<span class="who"><span class="race ${esc(p.raca)}">${(p.raca || "?")[0]}</span> ${esc(p.jogador.replace(/#\d+$/, ""))}</span><span class="val">${fmt(p.mmr_max_90d)}</span>`
           : `<span class="who none">sem jogador</span><span class="val"></span>`}</li>`;
       }).join("")}</ol></article>`;
   }).join("");
@@ -345,7 +357,7 @@ function render() {
   let rows = all.filter((p) => activeTeams.has(p.time))
     .filter((p) => !onlyActive || p.jogos_90d > 0)
     .filter((p) => !onlyOk || p.elegivel)
-    .filter((p) => !vaga || (p.elegivel && p.mmr_max_90d <= vaga.mmr_max))
+    .filter((p) => !vaga || (p.elegivel && p.vagas.includes(vaga)))
     .filter((p) => !q || p.jogador.toLowerCase().includes(q) || (p.battletag || "").toLowerCase().includes(q));
   rows.sort((a, b) => {
     const x = sortVal(a, sort.k), y = sortVal(b, sort.k);
@@ -365,7 +377,7 @@ function render() {
       <td class="l"><span class="pill ${p.elegivel ? "ok" : "bad"}" title="${esc(p.motivo)}">${p.elegivel ? "Elegível" : "Fora"}</span>${p.elegivel ? "" : `<span class="sub">${esc(p.motivo)}</span>`}</td>
       <td class="l">${esc(p.time)}<span class="sub">${esc(p.clan)}</span></td>
       <td class="l name"><a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.jogador.replace(/#\d+$/, ""))}</a></td>
-      <td class="l race ${esc(p.raca_principal)}">${esc(p.raca_principal) || "–"}</td>
+      <td class="l race ${esc(p.raca)}">${esc(p.raca) || "–"}${p.perfis > 1 ? `<span class="sub">${p.principal ? "principal" : "off race"}</span>` : ""}</td>
       <td class="l">${p.elegivel ? p.vagas.map((v) => `<span class="tag" title="${esc(v.nome)} · ${esc(v.liga)}${v.obs ? " · " + esc(v.obs) : ""}">${v.mmr_max}${v.obs ? "*" : ""}</span>`).join("") : "–"}</td>
       <td class="l">${esc(p.battletag) || "–"}</td>
       <td class="num strong ${p.mmr_max_90d > maxCap ? "over" : ""}">${fmt(p.mmr_max_90d)}</td>

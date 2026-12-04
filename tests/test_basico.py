@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "coletor"))
 
-from sc2pulse import SC2Pulse, _race_from_team, format_matchup  # noqa: E402
+from sc2pulse import SC2Pulse, _race_from_team, format_matchup, main_race, race_profiles  # noqa: E402
 
 
 class ConfigTest(unittest.TestCase):
@@ -27,6 +27,13 @@ class ConfigTest(unittest.TestCase):
         for d in self.cfg["divisoes"]:
             limites = [v["mmr_max"] for v in d["vagas"]]
             self.assertTrue(all(isinstance(x, int) and x > 0 for x in limites), d["nome"])
+            for v in d["vagas"]:
+                self.assertIsInstance(v.get("sem_off_race", False), bool, v["nome"])
+
+    def test_sem_off_race_divisao_2(self):
+        d2 = next(d for d in self.cfg["divisoes"] if d["nome"] == "Divisão 2")
+        travadas = sorted(v["mmr_max"] for v in d2["vagas"] if v.get("sem_off_race"))
+        self.assertEqual(travadas, [3500, 3800])
 
     def test_meu_time_existe(self):
         if self.cfg.get("meu_time"):
@@ -58,6 +65,25 @@ class RacasJogadasTest(unittest.TestCase):
     def test_sem_racegames_consulta_todas(self):
         self.assertEqual(len(SC2Pulse.played_uids(self.membro(None))), 4)
         self.assertEqual(len(SC2Pulse.played_uids(self.membro({}))), 4)
+
+
+class PerfisPorRacaTest(unittest.TestCase):
+    uids = ["201-0-1-1.42.1", "201-0-1-1.42.3"]  # Terran e Zerg
+
+    def test_um_perfil_por_raca_jogada(self):
+        s90 = {self.uids[0]: {"GAMES": 12, "RATING_MAX": 3400, "RATING_LAST": 3350},
+               self.uids[1]: {"GAMES": 80, "RATING_MAX": 4100, "RATING_LAST": 4000}}
+        s30 = {self.uids[1]: {"GAMES": 25}}
+        racas = race_profiles(self.uids, s90, s30)
+        self.assertEqual(racas["Terran"], {"mmr_max_90d": 3400, "mmr_atual": 3350, "jogos_90d": 12, "jogos_30d": 0})
+        self.assertEqual(racas["Zerg"]["jogos_30d"], 25)
+        self.assertEqual(main_race(racas, {"TERRAN": 900, "ZERG": 100}), "Zerg")  # maior MMR, não mais jogos
+
+    def test_sem_jogos_recentes(self):
+        racas = race_profiles(self.uids, {self.uids[0]: {"GAMES": 0}}, {})
+        self.assertEqual(racas, {})
+        self.assertEqual(main_race(racas, {"TERRAN": 900, "ZERG": 100}), "Terran")
+        self.assertEqual(main_race({}, {}), "")
 
 
 if __name__ == "__main__":

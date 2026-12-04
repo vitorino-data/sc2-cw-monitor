@@ -118,13 +118,15 @@
           "nome": "Jogador 1",
           "liga": "Diamond 3",
           "mmr_max": 3500,
-          "obs": "Sem off-race"
+          "obs": "Sem off-race",
+          "sem_off_race": true
         },
         {
           "nome": "Jogador 2",
           "liga": "Diamond 2",
           "mmr_max": 3800,
-          "obs": "Sem off-race"
+          "obs": "Sem off-race",
+          "sem_off_race": true
         },
         {
           "nome": "Jogador 3",
