@@ -37,6 +37,8 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
+          # Tira espaços e quebras de linha que vêm junto quando o secret é colado.
+          VPS_HOST="$(printf '%s' "$VPS_HOST" | tr -d '[:space:]')"
           if [ -z "$VPS_HOST" ] || [ -z "$VPS_SSH_KEY" ]; then
             echo "::warning::Secrets VPS_HOST/VPS_SSH_KEY ainda não configurados; deploy pulado."
             exit 0
