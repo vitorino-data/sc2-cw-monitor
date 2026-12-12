@@ -79,6 +79,16 @@
           "tag": "UpeV"
         }
       ]
+    },
+    {
+      "nome": "NWCE",
+      "descricao": "New Alliance (Grand New Alliance)",
+      "clas": [
+        {
+          "id": 119761,
+          "tag": "NWCE"
+        }
+      ]
     }
   ],
   "divisoes": [
