@@ -23,8 +23,10 @@ jobs:
         run: python -m py_compile coletor/*.py servidor/*.py
       - name: Testes
         run: python -m unittest discover -s tests -v
-      - name: Validar script da VPS
-        run: bash -n deploy/preparar-vps.sh
+      - name: Validar scripts da VPS
+        run: |
+          bash -n deploy/preparar-vps.sh
+          bash -n deploy/instalar-databricks.sh
 
   deploy:
     needs: ci

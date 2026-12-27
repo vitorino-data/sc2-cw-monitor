@@ -1,0 +1,22 @@
+[Unit]
+Description=SC2 CW Monitor - envia os CSVs de dias encerrados ao Databricks
+After=network-online.target
+Wants=network-online.target
+# No máximo 3 tentativas por hora; depois disso, só no próximo horário
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=sc2
+Group=sc2
+WorkingDirectory=/opt/sc2-cw-monitor
+EnvironmentFile=/etc/sc2-databricks.env
+ExecStart=/opt/sc2-cw-monitor/.venv/bin/python servidor/enviar_databricks.py
+TimeoutStartSec=10min
+Restart=on-failure
+RestartSec=5min
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
