@@ -25,6 +25,7 @@ git push no main ──> GitHub Actions (testes) ──> SSH na VPS ──> git 
 | `coletor/` | Consulta o SC2 Pulse e gera os dados |
 | `servidor/api.py` | API do botão "Atualizar dados" (pede um código, roda o coletor e informa o andamento) |
 | `servidor/agendada.py` | Atualização diária completa: pede a coleta com matchups à mesma API, disparada pelo timer do systemd |
+| `servidor/enviar_databricks.py` | Opcional: envia ao Databricks os CSVs do histórico de dias já encerrados |
 | `docs/` | A página web |
 | `deploy/` | Script de preparação da VPS, configuração do Caddy e do serviço |
 | `.github/workflows/ci-deploy.yml` | Testes em todo push e pull request; deploy na VPS a cada push no `main` |
@@ -94,6 +95,18 @@ A partir daí, cada push no `main` roda os testes e atualiza a VPS sozinho. Dá 
 - **Mudar times, clãs ou limites:** edite o `config.json` no GitHub e salve no `main`. O deploy roda sozinho, e depois é só clicar em Atualizar dados.
 - **Compartilhar:** cada divisão tem seu link (`/sc2-monitor/#divisao-1`, `#divisao-2`), e o botão "Copiar link desta divisão" copia o link certo.
 - **Achar o ID de um clã:** abra o clã no SC2 Pulse. O número em `clanId=` no endereço é o ID.
+
+## Enviar o histórico ao Databricks (opcional)
+
+Todo dia às **21:35 (horário de Brasília)** um timer pode enviar a um volume do Databricks os CSVs de dias já encerrados em UTC. Ele compara a pasta com o volume, então recupera sozinho os dias que faltarem.
+
+Para ligar, rode uma vez na VPS, como root, e siga os passos que o script mostra:
+
+```
+bash /opt/sc2-cw-monitor/deploy/instalar-databricks.sh
+```
+
+O token (escopo `files`) fica só em `/etc/sc2-databricks.env`, na VPS. Nunca o coloque no repositório.
 
 ## Rodar no seu computador
 

@@ -1,0 +1,11 @@
+[Unit]
+Description=SC2 CW Monitor - envio ao Databricks todo dia as 21:35 de Brasilia
+
+[Timer]
+# O dia UTC fecha as 21:00 de Brasilia; 5 minutos alem da folga do script
+OnCalendar=*-*-* 21:35:00 America/Sao_Paulo
+# Se a VPS estiver desligada no horario, roda assim que ligar
+Persistent=true
+
+[Install]
+WantedBy=timers.target
